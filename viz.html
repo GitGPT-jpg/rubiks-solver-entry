@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rubik's Cube Solver — i001 demo</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f4f6; color: #222; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { line-height: 1.5; }
+  .scene { width: 300px; height: 300px; margin: 24px auto; perspective: 900px; }
+  .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+          transform: rotateX(-22deg) rotateY(32deg); transition: transform .6s ease; }
+  .face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+          gap: 4px; padding: 4px; background: #111; border-radius: 6px; }
+  .face.U { transform: rotateX(90deg) translateZ(150px); }
+  .face.D { transform: rotateX(-90deg) translateZ(150px); }
+  .face.F { transform: translateZ(150px); }
+  .face.B { transform: rotateY(180deg) translateZ(150px); }
+  .face.R { transform: rotateY(90deg) translateZ(150px); }
+  .face.L { transform: rotateY(-90deg) translateZ(150px); }
+  .sticker { border-radius: 4px; transition: background-color .35s ease; }
+  .controls { text-align: center; margin-top: 8px; }
+  button { font: inherit; padding: 8px 16px; margin: 0 4px; border: 1px solid #999;
+           border-radius: 8px; background: #fff; cursor: pointer; }
+  button:hover { background: #eee; }
+  .step { text-align: center; font-size: 18px; margin-top: 12px; }
+  .step b { font-size: 22px; }
+  code { background: #e8e8ea; padding: 1px 5px; border-radius: 4px; }
+  .shots { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+  .shots figure { margin: 0; text-align: center; }
+  .shots img { width: 340px; max-width: 90vw; border: 1px solid #ddd; border-radius: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rubik's Cube solver — practice instance i001</h1>
+  <p>This page replays the solver's answer for practice cube <code>i001</code>
+  (scramble length 16, par 14). The solver found a <b>16-move</b> solution,
+  worth 812.5 of 1,000 points on this instance. Drag the buttons to step
+  through it, or press Play. Every cube state below is the solver's own
+  output, recorded step by step — the last state is the solved cube.</p>
+  <div class="scene"><div class="cube" id="cube">
+    <div class="face U" data-face="U"></div>
+    <div class="face R" data-face="R"></div>
+    <div class="face F" data-face="F"></div>
+    <div class="face D" data-face="D"></div>
+    <div class="face L" data-face="L"></div>
+    <div class="face B" data-face="B"></div>
+  </div></div>
+  <div class="controls">
+    <button id="prev">&#8592; Prev</button>
+    <button id="play">Play</button>
+    <button id="next">Next &#8594;</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="step" id="step"></div>
+  <p>Solution (16 moves): <code>B2 U B2 L D L2 U2 B L2 B2 D2 F2 B2 D' F2 D2</code></p>
+  <div class="shots">
+    <figure><img src="screenshots/scrambled.png" alt="Scrambled cube i001"><figcaption>Scrambled (step 0)</figcaption></figure>
+    <figure><img src="screenshots/solved.png" alt="Solved cube"><figcaption>Solved (step 16)</figcaption></figure>
+  </div>
+  <p>How it works: <code>main.ts</code> is a two-phase (Kociemba) solver. Phase 1
+  drives the cube into the G1 subgroup with an IDA* search over 18 moves,
+  guided by BFS pruning tables; phase 2 solves inside G1 with 10 moves.
+  The search is cut off by a node count only, so two runs write identical
+  bytes. See <code>docs/dossier.md</code> for the method and the practice-set
+  results.</p>
+</main>
+<script>
+// Cube states, one 54-letter facelet string per step (Kociemba order
+// U R F D L B), recorded by main.ts while solving practice cube i001.
+const STEPS = ["LDDUULLLRUFFRRDBBDBDBUFFDFDFDLBDRFUBURULLBRLRLRFBBURFU","BUFUULLLRUFRRRLBBUBDBUFFDFDFDLBDRDDLDRUDLBFLRUFRUBBFRL","LUBLUURLFUFRRRLBBUUFRUFFDFDFDLBDRDDLBDBDLBFLRDRUUBBFRL","LDDLUURLFUFFRRDBBBUFRUFFDFDFDLBDRBULUDBLLBRLRLRFBBUURD","DDDUUUFLFUFFRRDBBBLFRLFFRFDUDLUDRDULRLULLDRBBLRBBBBURF","DDDUUUFLFUFFRRDRFDLFRLFFRBBDUUUDDLRLRLULLDURFLRBBBBBBB","DDDUUULLFUFFRRDRFDBFRBFFBBBDUUUDDFRLFRUDLLULRLRRBBLBBL","FLLUUUDDDFRURRDRFDLRRBFFBBBDUUUDDFRLUFFDLLULRBFRBBLBBL","UDDUUUDDDFRLRRRRFFLRRBFFBBBDUUUDDUDULFFLLLFLRBBBBBFLLR","DDDUUUUDDFRLRRRRFFRRRFFFBBBUUUUDDDDURLFLLLFFLBBBBBBLLL","UDDUUUUDDFRFRRLRFRRRRFFFBBBUUUUDDDDDFLFRLLLFLLLLBBBBBB","UDDUUUUDDFRFRRLLFLRRRFFFBBBDDDDDUUUUFLFRLLRFRLLLBBBBBB","UDDUUUDDDRRFLRLFFLBBBFFFRRRDDUDDUUUUFLLRLRRFFLLLBBBBBB","UUUUUUDDDRRRLRRFFFBBBFFFRRRDDUDDUDDULLLLLRFFFBBBBBBLLL","UUUUUUDDDRRRLRRLLLBBBFFFFFFUUUDDDDDDLLLLLRRRRBBBBBBFFF","UUUUUUUUURRRRRRLLLFFFFFFBBBDDDDDDDDDLLLLLLRRRBBBBBBFFF","UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"];
+const MOVES = ["B2","U","B2","L","D","L2","U2","B","L2","B2","D2","F2","B2","D'","F2","D2"];
+const COLOR = { U: '#ffffff', R: '#c41e3a', F: '#009e60', D: '#ffd500', L: '#ff5800', B: '#0051ba' };
+const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
+// Build the 54 sticker divs once.
+for (const face of document.querySelectorAll('.face')) {
+  for (let i = 0; i < 9; i++) {
+    const s = document.createElement('div');
+    s.className = 'sticker';
+    face.appendChild(s);
+  }
+}
+let step = 0;
+let timer = null;
+function render() {
+  const state = STEPS[step];
+  document.querySelectorAll('.face').forEach((face) => {
+    const f = FACES.indexOf(face.dataset.face);
+    face.querySelectorAll('.sticker').forEach((s, i) => {
+      s.style.backgroundColor = COLOR[state[f * 9 + i]];
+    });
+  });
+  const label = step === 0 ? 'Scrambled cube' :
+    step === STEPS.length - 1 ? 'Solved!' : 'After ' + MOVES[step - 1];
+  document.getElementById('step').innerHTML =
+    'Step <b>' + step + ' / ' + (STEPS.length - 1) + '</b> — ' + label;
+  document.getElementById('play').textContent = timer ? 'Pause' : 'Play';
+}
+function go(n) {
+  step = Math.max(0, Math.min(STEPS.length - 1, n));
+  if (step === STEPS.length - 1) stop();
+  render();
+}
+function stop() { if (timer) { clearInterval(timer); timer = null; } }
+document.getElementById('prev').onclick = () => { stop(); go(step - 1); };
+document.getElementById('next').onclick = () => { stop(); go(step + 1); };
+document.getElementById('reset').onclick = () => { stop(); go(0); };
+document.getElementById('play').onclick = () => {
+  if (timer) { stop(); render(); return; }
+  if (step === STEPS.length - 1) step = 0;
+  timer = setInterval(() => go(step + 1), 650);
+  render();
+};
+// Drag the cube to rotate the view.
+const cube = document.getElementById('cube');
+let rx = -22, ry = 32, drag = null;
+cube.parentElement.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; });
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  ry += (e.clientX - drag[0]) * 0.4; rx -= (e.clientY - drag[1]) * 0.4;
+  rx = Math.max(-80, Math.min(80, rx));
+  cube.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
+  drag = [e.clientX, e.clientY];
+});
+window.addEventListener('pointerup', () => { drag = null; });
+render();
+</script>
+</body>
+</html>
